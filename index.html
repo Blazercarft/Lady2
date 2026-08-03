@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Catálogo de Produtos</title>
+  <title>Catálogo da Loja</title>
   
   <!-- Biblioteca do Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -11,16 +11,17 @@
   <style>
     * {
       box-sizing: border-box;
-      font-family: Arial, sans-serif;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
     body {
-      background-color: #f4f6f9;
+      background-color: #f3f0f7;
       margin: 0;
       padding: 20px;
     }
     h1 {
       text-align: center;
-      color: #333;
+      color: #4a154b;
+      margin-bottom: 25px;
     }
     .container {
       display: flex;
@@ -33,43 +34,64 @@
       flex: 2;
       min-width: 300px;
     }
+    .catalogo h2, .carrinho-painel h2 {
+      color: #6b21a8;
+      margin-top: 0;
+    }
     .carrinho-painel {
       flex: 1;
       min-width: 280px;
-      background: #fff;
+      background: #ffffff;
       padding: 20px;
-      border-radius: 10px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(107, 33, 168, 0.1);
+      border-top: 5px solid #7e22ce;
       height: fit-content;
     }
     .grid-produtos {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
       gap: 15px;
-      margin-top: 20px;
     }
     .card-produto {
       background: white;
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 15px;
       text-align: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e9d5ff;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      transition: transform 0.2s;
     }
+    .card-produto:hover {
+      transform: translateY(-3px);
+    }
+    
+    /* 🖼️ Imagem do produto */
+    .img-produto {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      background-color: #f3e8ff;
+    }
+
     .card-produto h3 {
-      margin: 10px 0 5px;
-      font-size: 18px;
+      margin: 8px 0 4px;
+      font-size: 17px;
+      color: #241442;
     }
     .preco {
-      color: #28a745;
+      color: #7e22ce;
       font-size: 20px;
       font-weight: bold;
       margin: 5px 0;
     }
     .btn-add {
-      background-color: #007bff;
+      background-color: #7e22ce;
       color: white;
       border: none;
       padding: 10px;
@@ -78,6 +100,10 @@
       font-weight: bold;
       width: 100%;
       margin-top: 10px;
+      transition: background 0.2s;
+    }
+    .btn-add:hover {
+      background-color: #6b21a8;
     }
     .btn-add:disabled {
       background-color: #ccc;
@@ -86,18 +112,18 @@
     .item-carrinho {
       display: flex;
       justify-content: space-between;
-      border-bottom: 1px solid #eee;
+      border-bottom: 1px solid #f3e8ff;
       padding: 8px 0;
     }
     .total-caixa {
       font-size: 22px;
       font-weight: bold;
-      color: #28a745;
+      color: #6b21a8;
       margin-top: 15px;
       text-align: right;
     }
     .btn-finalizar {
-      background-color: #28a745;
+      background-color: #9333ea;
       color: white;
       width: 100%;
       border: none;
@@ -107,6 +133,10 @@
       border-radius: 6px;
       cursor: pointer;
       margin-top: 15px;
+      transition: background 0.2s;
+    }
+    .btn-finalizar:hover {
+      background-color: #7e22ce;
     }
   </style>
 </head>
@@ -116,7 +146,7 @@
 
   <div class="container">
     
-    <!-- LADO ESQUERDO: Catálogo de Produtos -->
+    <!-- LADO ESQUERDO: Produtos -->
     <div class="catalogo">
       <h2>Produtos Disponíveis</h2>
       <div id="grid-produtos" class="grid-produtos">
@@ -148,15 +178,14 @@
     // ==========================================
     const SUPABASE_URL = 'https://uuxjtrirdyobdrycnbbl.supabase.co';
     
-    // Cole aqui a sua chave 'anon' (public) do painel do Supabase:
+    // Cole aqui a sua chave 'anon' (public) do Supabase:
     const SUPABASE_KEY = 'sb_publishable_qjOmhdAu3HeUCTgWFDkZKg_GN965_HT'; 
 
-    // Inicializa a conexão com o Supabase
     const dbSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let carrinho = [];
 
-    // 1. Busca os produtos no banco do Supabase
+    // 1. Busca os produtos no banco de dados do Supabase
     async function carregarProdutosDoSupabase() {
       const grid = document.getElementById('grid-produtos');
 
@@ -176,19 +205,28 @@
         }
 
         produtos.forEach(prod => {
+          // Pega estoque da coluna 'citado' e preço da coluna 'custo'
+          const estoque = prod.citado !== undefined && prod.citado !== null ? prod.citado : 0;
+          const preco = prod.custo !== undefined && prod.custo !== null ? prod.custo : 0;
+          
+          // Busca o link da imagem da coluna 'imagem' ou 'foto'
+          const urlImagem = prod.imagem || prod.foto || `https://via.placeholder.com/150/7e22ce/ffffff?text=${encodeURIComponent(prod.nome || 'Produto')}`;
+
           grid.innerHTML += `
             <div class="card-produto">
               <div>
-                <h3>${prod.nome}</h3>
-                <div class="preco">R$ ${Number(prod.preco).toFixed(2)}</div>
-                <small style="color: #666;">Disponível: ${prod.quantidade}</small>
+                <img src="${urlImagem}" alt="${prod.nome}" class="img-produto" onerror="this.src='https://via.placeholder.com/150/7e22ce/ffffff?text=Sem+Foto'">
+                
+                <h3>${prod.nome || 'Produto sem nome'}</h3>
+                <div class="preco">R$ ${Number(preco).toFixed(2)}</div>
+                <small style="color: #666;">Estoque: ${estoque}</small>
               </div>
               
               <button 
                 class="btn-add" 
-                onclick="adicionarAoCarrinho(${prod.id}, '${prod.nome}', ${prod.preco}, ${prod.quantidade})"
-                ${prod.quantidade <= 0 ? 'disabled' : ''}>
-                ${prod.quantidade > 0 ? '➕ Adicionar' : 'Esgotado'}
+                onclick="adicionarAoCarrinho(${prod.id}, '${prod.nome || 'Produto'}', ${preco}, ${estoque})"
+                ${estoque <= 0 ? 'disabled' : ''}>
+                ${estoque > 0 ? '➕ Adicionar' : 'Esgotado'}
               </button>
             </div>
           `;
@@ -222,7 +260,7 @@
       atualizarCarrinhoTela();
     }
 
-    // 3. Atualiza a lista do carrinho na tela
+    // 3. Atualiza a lista do carrinho
     function atualizarCarrinhoTela() {
       const lista = document.getElementById('lista-carrinho');
       const totalSpan = document.getElementById('valor-total');
@@ -251,7 +289,7 @@
       totalSpan.innerText = total.toFixed(2);
     }
 
-    // 4. Finaliza a compra e atualiza o estoque no Supabase
+    // 4. Finaliza a compra e atualiza a coluna 'citado' no Supabase
     async function finalizarPedido() {
       if (carrinho.length === 0) {
         alert('Adicione pelo menos um produto ao carrinho antes de finalizar!');
@@ -264,23 +302,23 @@
 
           const { error } = await dbSupabase
             .from('produtos')
-            .update({ quantidade: novaQuantidade })
+            .update({ citado: novaQuantidade })
             .eq('id', item.produto_id);
 
           if (error) throw error;
         }
 
-        alert('🎉 Pedido confirmado com sucesso! O estoque foi atualizado no Supabase.');
+        alert('🎉 Pedido confirmado com sucesso! Estoque atualizado.');
         carrinho = [];
         atualizarCarrinhoTela();
-        carregarProdutosDoSupabase(); // Recarrega os cards com o estoque atualizado
+        carregarProdutosDoSupabase();
       } catch (erro) {
         console.error('Erro ao finalizar pedido:', erro);
         alert('Ocorreu um erro ao atualizar o estoque no Supabase.');
       }
     }
 
-    // Inicia a busca automática assim que a página carrega
+    // Executa assim que a página abre
     carregarProdutosDoSupabase();
   </script>
 </body>
