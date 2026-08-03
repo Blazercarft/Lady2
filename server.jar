@@ -1,0 +1,84 @@
+const express = require('express');
+const { Pool } = require('pg');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3001; // Porta 3001 para não ter conflito
+
+// Libera recebimento e envio de dados JSON
+app.use(express.json());
+app.use(express.static(path.join(__dirname)));
+
+// 🔗 CONEXÃO DIRETA COM O SUPABASE
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL || 'postgres://postgres:Rtq7u7tq#Mateus@db.uuxjtrirdyobdrycnbbl.supabase.co:5432/postgres',
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
+
+// Teste de conexão ao iniciar
+pool.connect((err, client, release) => {
+  if (err) {
+    return console.error('Erro ao conectar ao Supabase no Catálogo:', err.stack);
+  }
+  console.log('✅ Catálogo conectado com sucesso ao Supabase!');
+  release();
+});
+
+// 📦 ROTA 1: Puxar todos os produtos para exibir no Catálogo
+app.get('/api/produtos', async (req, res) => {
+  try {
+    const resultado = await pool.query('SELECT * FROM produtos ORDER BY id ASC');
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao buscar produtos:', err.message);
+    res.status(500).json({ error: 'Erro ao buscar produtos no banco de dados.' });
+  }
+});
+
+// 🛒 ROTA 2: Finalizar pedido e atualizar o estoque no Supabase
+app.post('/api/checkout', async (req, res) => {
+  const { itens } = req.body;
+
+  if (!itens || itens.length === 0) {
+    return res.status(400).json({ error: 'O carrinho está vazio!' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN'); // Inicia a transação de compra
+
+    for (const item of itens) {
+      // 1. Verifica se há estoque suficiente
+      const prodCheck = await client.query('SELECT quantidade, nome FROM produtos WHERE id = $1', [item.produto_id]);
+      
+      if (prodCheck.rows.length === 0) {
+        throw new Error(`Produto com ID ${item.produto_id} não foi encontrado.`);
+      }
+
+      const produto = prodCheck.rows[0];
+
+      if (produto.quantidade < item.quantidade) {
+        throw new Error(`Estoque insuficiente para "${produto.nome}". Restam apenas ${produto.quantidade} unidades.`);
+      }
+
+      // 2. Subtrai do estoque a quantidade comprada
+      const novaQtd = produto.quantidade - item.quantidade;
+      await client.query('UPDATE produtos SET quantidade = $1 WHERE id = $2', [novaQtd, item.produto_id]);
+    }
+
+    await client.query('COMMIT'); // Confirma as alterações no Supabase
+    res.json({ message: 'Pedido finalizado e estoque atualizado com sucesso!' });
+  } catch (err) {
+    await client.query('ROLLBACK'); // Cancela tudo se der erro em algum produto
+    res.status(400).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Inicia o servidor do Catálogo
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor do Catálogo rodando em http://localhost:${PORT}`);
+});
