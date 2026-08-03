@@ -6,53 +6,7 @@
   <title>Catálogo da Loja</title>
   
   <!-- Biblioteca do Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-<script>
-  const SUPABASE_URL = 'https://uuxjtrirdyobdrycnbbl.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_qjOmhdAu3HeUCTgWFDkZKg_GN965_HT'; // Insira sua chave anon aqui
-
-  const dbSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  async function testarConexao() {
-    const grid = document.getElementById('grid-produtos');
-    grid.innerHTML = '<p style="color: blue;">Testando busca no Supabase...</p>';
-
-    // Busca os dados e mostra no console
-    const { data, error } = await dbSupabase
-      .from('produtos')
-      .select('*');
-
-    if (error) {
-      console.error('ERRO DO SUPABASE:', error);
-      grid.innerHTML = `
-        <div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px;">
-          <h3>❌ Erro retornado pelo Supabase:</h3>
-          <p><strong>Código:</strong> ${error.code}</p>
-          <p><strong>Mensagem:</strong> ${error.message}</p>
-          <p><strong>Detalhes:</strong> ${error.details || 'Nenhum detalhe adicional'}</p>
-        </div>
-      `;
-      return;
-    }
-
-    console.log('DADOS RETORNADOS:', data);
-
-    if (!data || data.length === 0) {
-      grid.innerHTML = '<p style="color: orange;">⚠️ O Supabase respondeu, mas não retornou nenhum produto (tabela vazia ou bloqueada).</p>';
-      return;
-    }
-
-    // Mostra na tela exatamente o que o banco devolveu
-    let htmlResult = '<h3>✅ Conexão bem-sucedida! Dados lidos:</h3><ul>';
-    data.forEach((item, index) => {
-      htmlResult += `<li><strong>Item ${index + 1}:</strong> ${JSON.stringify(item)}</li>`;
-    });
-    htmlResult += '</ul>';
-
-    grid.innerHTML = htmlResult;
-  }
-
-  testarConexao();
-</script>js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     * {
@@ -109,13 +63,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: transform 0.2s;
     }
-    .card-produto:hover {
-      transform: translateY(-3px);
-    }
-    
-    /* 🖼️ Imagem do produto */
     .img-produto {
       width: 100%;
       height: 150px;
@@ -124,7 +72,6 @@
       margin-bottom: 10px;
       background-color: #f3e8ff;
     }
-
     .card-produto h3 {
       margin: 8px 0 4px;
       font-size: 17px;
@@ -146,10 +93,6 @@
       font-weight: bold;
       width: 100%;
       margin-top: 10px;
-      transition: background 0.2s;
-    }
-    .btn-add:hover {
-      background-color: #6b21a8;
     }
     .btn-add:disabled {
       background-color: #ccc;
@@ -179,10 +122,6 @@
       border-radius: 6px;
       cursor: pointer;
       margin-top: 15px;
-      transition: background 0.2s;
-    }
-    .btn-finalizar:hover {
-      background-color: #7e22ce;
     }
   </style>
 </head>
@@ -192,15 +131,13 @@
 
   <div class="container">
     
-    <!-- LADO ESQUERDO: Produtos -->
     <div class="catalogo">
       <h2>Produtos Disponíveis</h2>
       <div id="grid-produtos" class="grid-produtos">
-        <p>Conectando ao Supabase...</p>
+        <p id="status-texto">Carregando produtos...</p>
       </div>
     </div>
 
-    <!-- LADO DIREITO: Carrinho de Compras -->
     <div class="carrinho-painel">
       <h2>🛒 Seu Carrinho</h2>
       <div id="lista-carrinho">
@@ -219,71 +156,72 @@
   </div>
 
   <script>
-    // ==========================================
-    // ⚙️ SEUS DADOS DO SUPABASE FICAM AQUI:
-    // ==========================================
     const SUPABASE_URL = 'https://uuxjtrirdyobdrycnbbl.supabase.co';
     
-    // Cole aqui a sua chave 'anon' (public) do Supabase:
+    // ⚠️ COLE A SUA CHAVE ANON ENTRE AS ASPAS ABAIXO:
     const SUPABASE_KEY = 'sb_publishable_qjOmhdAu3HeUCTgWFDkZKg_GN965_HT'; 
 
-    const dbSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
+    let dbSupabase;
     let carrinho = [];
 
-    // 1. Busca os produtos no banco de dados do Supabase
-    async function carregarProdutosDoSupabase() {
+    async function iniciar() {
       const grid = document.getElementById('grid-produtos');
+
+      if (!window.supabase) {
+        grid.innerHTML = '<p style="color:red;">Erro: A biblioteca do Supabase não foi carregada. Verifique sua conexão de internet.</p>';
+        return;
+      }
+
+      dbSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
       try {
         const { data: produtos, error } = await dbSupabase
           .from('produtos')
-          .select('*')
-          .order('id', { ascending: true });
+          .select('*');
 
-        if (error) throw error;
-
-        grid.innerHTML = '';
-
-        if (!produtos || produtos.length === 0) {
-          grid.innerHTML = '<p>Nenhum produto cadastrado no banco de dados.</p>';
+        if (error) {
+          grid.innerHTML = `<p style="color:red;">Erro do Supabase: ${error.message}</p>`;
           return;
         }
 
+        if (!produtos || produtos.length === 0) {
+          grid.innerHTML = '<p>Nenhum produto encontrado na tabela.</p>';
+          return;
+        }
+
+        grid.innerHTML = '';
+
         produtos.forEach(prod => {
-          // Pega estoque da coluna 'citado' e preço da coluna 'custo'
-          const estoque = prod.citado !== undefined && prod.citado !== null ? prod.citado : 0;
-          const preco = prod.custo !== undefined && prod.custo !== null ? prod.custo : 0;
-          
-          // Busca o link da imagem da coluna 'imagem' ou 'foto'
-          const urlImagem = prod.imagem || prod.foto || `https://via.placeholder.com/150/7e22ce/ffffff?text=${encodeURIComponent(prod.nome || 'Produto')}`;
+          // Busca o estoque da coluna 'citado' e o preço da coluna 'custo'
+          const estoque = prod.citado !== undefined && prod.citado !== null ? Number(prod.citado) : 0;
+          const preco = prod.custo !== undefined && prod.custo !== null ? Number(prod.custo) : 0;
+          const nomeProd = prod.nome || prod.produto || 'Produto sem nome';
+          const urlImagem = prod.imagem || prod.foto || `https://via.placeholder.com/150/7e22ce/ffffff?text=${encodeURIComponent(nomeProd)}`;
 
           grid.innerHTML += `
             <div class="card-produto">
               <div>
-                <img src="${urlImagem}" alt="${prod.nome}" class="img-produto" onerror="this.src='https://via.placeholder.com/150/7e22ce/ffffff?text=Sem+Foto'">
-                
-                <h3>${prod.nome || 'Produto sem nome'}</h3>
-                <div class="preco">R$ ${Number(preco).toFixed(2)}</div>
+                <img src="${urlImagem}" alt="${nomeProd}" class="img-produto" onerror="this.src='https://via.placeholder.com/150/7e22ce/ffffff?text=Sem+Foto'">
+                <h3>${nomeProd}</h3>
+                <div class="preco">R$ ${preco.toFixed(2)}</div>
                 <small style="color: #666;">Estoque: ${estoque}</small>
               </div>
               
               <button 
                 class="btn-add" 
-                onclick="adicionarAoCarrinho(${prod.id}, '${prod.nome || 'Produto'}', ${preco}, ${estoque})"
+                onclick="adicionarAoCarrinho(${prod.id}, '${nomeProd}', ${preco}, ${estoque})"
                 ${estoque <= 0 ? 'disabled' : ''}>
                 ${estoque > 0 ? '➕ Adicionar' : 'Esgotado'}
               </button>
             </div>
           `;
         });
-      } catch (erro) {
-        console.error('Erro no Supabase:', erro);
-        grid.innerHTML = '<p style="color: red;">Erro ao carregar os produtos. Verifique se a sua SUPABASE_KEY está correta!</p>';
+
+      } catch (err) {
+        grid.innerHTML = `<p style="color:red;">Erro de execução: ${err.message}</p>`;
       }
     }
 
-    // 2. Adiciona item ao carrinho
     function adicionarAoCarrinho(id, nome, preco, estoqueDisponivel) {
       const itemExistente = carrinho.find(item => item.produto_id === id);
 
@@ -297,7 +235,7 @@
         carrinho.push({ 
           produto_id: id, 
           nome: nome, 
-          preco: Number(preco), 
+          preco: preco, 
           quantidade: 1, 
           estoqueDisponivel: estoqueDisponivel 
         });
@@ -306,7 +244,6 @@
       atualizarCarrinhoTela();
     }
 
-    // 3. Atualiza a lista do carrinho
     function atualizarCarrinhoTela() {
       const lista = document.getElementById('lista-carrinho');
       const totalSpan = document.getElementById('valor-total');
@@ -335,7 +272,6 @@
       totalSpan.innerText = total.toFixed(2);
     }
 
-    // 4. Finaliza a compra e atualiza a coluna 'citado' no Supabase
     async function finalizarPedido() {
       if (carrinho.length === 0) {
         alert('Adicione pelo menos um produto ao carrinho antes de finalizar!');
@@ -357,15 +293,15 @@
         alert('🎉 Pedido confirmado com sucesso! Estoque atualizado.');
         carrinho = [];
         atualizarCarrinhoTela();
-        carregarProdutosDoSupabase();
+        iniciar();
       } catch (erro) {
         console.error('Erro ao finalizar pedido:', erro);
         alert('Ocorreu um erro ao atualizar o estoque no Supabase.');
       }
     }
 
-    // Executa assim que a página abre
-    carregarProdutosDoSupabase();
+    // Inicia a função assim que a página é carregada
+    window.onload = iniciar;
   </script>
 </body>
 </html>
