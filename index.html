@@ -6,7 +6,53 @@
   <title>Catálogo da Loja</title>
   
   <!-- Biblioteca do Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-<script>
+  const SUPABASE_URL = 'https://uuxjtrirdyobdrycnbbl.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_qjOmhdAu3HeUCTgWFDkZKg_GN965_HT'; // Insira sua chave anon aqui
+
+  const dbSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function testarConexao() {
+    const grid = document.getElementById('grid-produtos');
+    grid.innerHTML = '<p style="color: blue;">Testando busca no Supabase...</p>';
+
+    // Busca os dados e mostra no console
+    const { data, error } = await dbSupabase
+      .from('produtos')
+      .select('*');
+
+    if (error) {
+      console.error('ERRO DO SUPABASE:', error);
+      grid.innerHTML = `
+        <div style="background: #ffe6e6; color: red; padding: 15px; border-radius: 8px;">
+          <h3>❌ Erro retornado pelo Supabase:</h3>
+          <p><strong>Código:</strong> ${error.code}</p>
+          <p><strong>Mensagem:</strong> ${error.message}</p>
+          <p><strong>Detalhes:</strong> ${error.details || 'Nenhum detalhe adicional'}</p>
+        </div>
+      `;
+      return;
+    }
+
+    console.log('DADOS RETORNADOS:', data);
+
+    if (!data || data.length === 0) {
+      grid.innerHTML = '<p style="color: orange;">⚠️ O Supabase respondeu, mas não retornou nenhum produto (tabela vazia ou bloqueada).</p>';
+      return;
+    }
+
+    // Mostra na tela exatamente o que o banco devolveu
+    let htmlResult = '<h3>✅ Conexão bem-sucedida! Dados lidos:</h3><ul>';
+    data.forEach((item, index) => {
+      htmlResult += `<li><strong>Item ${index + 1}:</strong> ${JSON.stringify(item)}</li>`;
+    });
+    htmlResult += '</ul>';
+
+    grid.innerHTML = htmlResult;
+  }
+
+  testarConexao();
+</script>js@2"></script>
 
   <style>
     * {
